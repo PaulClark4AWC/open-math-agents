@@ -978,7 +978,7 @@ prerequisite_reached() {
         .title = ((.title // "") | gsub("^\\s+|\\s+$"; ""))] as $merged |
       ([$merged[] | select(.title == $id)] | sort_by(.merged_at) | first) as $exact |
       ($exact // (if $page_size < 100 and ($merged | length) == 1
-        then $merged[0] | select(any(.title | splits("[^A-Za-z0-9._-]+"); . == $id))
+        then $merged[0] | select(any(.title | splits("[^A-Za-z0-9._\u0027-]+"); . == $id))
         else empty end)) // empty |
       "\(.merged_at) \(.merge_commit_sha // "-") \(.title == $id)"' 2>/dev/null) || return 1
   read -r at merge_sha exact <<< "$brought"
@@ -989,6 +989,9 @@ prerequisite_reached() {
   if [[ $exact == true ]]; then
     committed=$(timeout 20 gh api "repos/$REPO/commits/$merge_sha" --jq '.commit.committer.date // empty' 2>/dev/null) || return 1
   else
+    # Three or more path changes could include an add, removal and restoration.
+    # A lone indexed restore must not reset the filing clock for an intervening proof.
+    (( n <= 2 )) || return 1
     committed=$(timeout 20 gh api "repos/$REPO/commits/$merge_sha" 2>/dev/null |
       jq -r --arg path "$PREREQ" 'select(any(.files[]?; .filename == $path and .status == "added")) |
         .commit.committer.date // empty' 2>/dev/null) || return 1

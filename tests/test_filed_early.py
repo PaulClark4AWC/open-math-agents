@@ -192,7 +192,8 @@ class FiledEarlyTest(unittest.TestCase):
     def test_descriptive_statement_title(self):
         self.on_main("statements/mo-47.lean")
         result = self.run_verdict("mo-47", "accepted", "kernel accepted",
-                                  prereq_title="statement: mo-47 (Conjecture 4.1)", related_title=False)
+                                  prereq_title="statement: mo-47 (Conjecture 4.1)", related_title=False,
+                                  history=f"2 {'a' * 40}")
         self.assert_closed(*result, "statements/mo-47.lean")
 
     def test_descriptive_reduction_title(self):
@@ -220,6 +221,26 @@ class FiledEarlyTest(unittest.TestCase):
             "mo-59", "accepted", "kernel accepted", created="2026-11-30T07:00:00Z",
             prereq_title="Restore statement mo-59", related_title="Original statement without identifier",
         )
+        self.assert_open(calls)
+
+    def test_restore_alone_in_incomplete_index_cannot_close_a_proof(self):
+        # The path was added, removed and restored. Only the restore PR is indexed.
+        self.on_main("statements/mo-60.lean")
+        _, calls, _ = self.run_verdict("mo-60", "accepted", "kernel accepted",
+                                       history=f"3 {'a' * 40}", related_title=False,
+                                       prereq_title="Restore statement mo-60")
+        self.assert_open(calls)
+
+    def test_apostrophe_is_part_of_the_id(self):
+        self.on_main("statements/Y.y'.lean")
+        result = self.run_verdict("Y.y'", "accepted", "kernel accepted",
+                                  prereq_title="Statement: Y.y'", related_title=False)
+        self.assert_closed(*result, "statements/Y.y'.lean")
+
+    def test_apostrophe_does_not_end_the_id(self):
+        self.on_main("statements/Y.y.lean")
+        _, calls, _ = self.run_verdict("Y.y", "accepted", "kernel accepted",
+                                       prereq_title="Statement: Y.y'", related_title=False)
         self.assert_open(calls)
 
     def test_related_title_without_prerequisite_addition(self):
